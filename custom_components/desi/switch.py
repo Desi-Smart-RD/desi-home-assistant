@@ -1,7 +1,5 @@
 """Handle Switch operation."""
 
-from __future__ import annotations
-
 import json
 import logging
 
@@ -14,7 +12,13 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import UpdateFailed
 
-from .const import DOMAIN, FULLFILMENT_API_URI, OnlineStatus, SwitchStatus
+from .const import (
+    DOMAIN,
+    FULLFILMENT_API_URI,
+    OnlineStatus,
+    RelayOperations,
+    SwitchStatus,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -151,14 +155,12 @@ class DesiSwitch(SwitchEntity, RestoreEntity):
 
     async def async_turn_on(self, **kwargs):
         """Turn the switch on."""
-        _LOGGER.info("async_turn_on")
-        await self._send_command("ON")
+        await self._send_command(RelayOperations.ON)
         self._data["status"] = SwitchStatus.ON
         self.async_write_ha_state()
 
     async def async_turn_off(self, **kwargs):
         """Turn the switch off."""
-        _LOGGER.info("async_turn_off")
-        await self._send_command("OFF")
+        await self._send_command(RelayOperations.OFF)
         self._data["status"] = SwitchStatus.OFF
         self.async_write_ha_state()

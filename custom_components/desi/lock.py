@@ -3,17 +3,26 @@
 import json
 import logging
 
-from homeassistant.components.lock import LockEntity
-from homeassistant.config_entries import ConfigEntry, ConfigEntryDisabler
+from homeassistant.components.lock import LockEntity, LockEntityFeature
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady, HomeAssistantError
-from homeassistant.helpers.dispatcher import dispatcher_send
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import DOMAIN, FULLFILMENT_API_URI, LockIsJammed, LockStatus, OnlineStatus
+from .const import (
+    DOMAIN,
+    FULLFILMENT_API_URI,
+    LockIsJammed,
+    LockOperations,
+    LockStatus,
+    OnlineStatus,
+)
 
 _LOGGER = logging.getLogger(__name__)
+
+CODE_PATTERN = r"^\d*$"
 
 
 async def async_setup_entry(
@@ -36,7 +45,6 @@ async def async_setup_entry(
 
 
 class DesiLock(LockEntity, RestoreEntity):
-
     _attr_has_entity_name = True
     _attr_name = None
 
@@ -49,6 +57,7 @@ class DesiLock(LockEntity, RestoreEntity):
         self._attr_unique_id = f"desi_lock_{self._device_id}"
         self._is_locking = False
         self._is_unlocking = False
+        self._is_opening = False
         self.entry = entry
 
     async def async_added_to_hass(self) -> None:
@@ -65,9 +74,10 @@ class DesiLock(LockEntity, RestoreEntity):
             self._data.update(msg_data)
             self._is_locking = False
             self._is_unlocking = False
+            self._is_opening = False
 
             self.async_write_ha_state()
-            dispatcher_send(self.hass, f"update_{self._device_id}", msg_data)
+            async_dispatcher_send(self.hass, f"update_{self._device_id}", msg_data)
 
     @property
     def device_info(self):
@@ -83,10 +93,21 @@ class DesiLock(LockEntity, RestoreEntity):
         }
 
     @property
+    def supported_features(self) -> LockEntityFeature:
+        """Expose the Open button only while the lock is unlocked."""
+        if self.is_unlocked:
+            return LockEntityFeature.OPEN
+        return LockEntityFeature(0)
+
+    @property
     def code_format(self) -> str | None:
-        """Return the required code format."""
-        if self.is_locked:
-            return r"^\d*$"
+        """Return the required code format.
+
+        A security code is needed to unlock (lock is locked) and to open
+        (lock is unlocked), so the code field is shown in both states.
+        """
+        if self.is_locked or self.is_unlocked:
+            return CODE_PATTERN
         return None
 
     @property
@@ -103,6 +124,11 @@ class DesiLock(LockEntity, RestoreEntity):
     def is_unlocking(self) -> bool:
         """Return True if the lock is currently unlocking."""
         return self._is_unlocking
+
+    @property
+    def is_opening(self) -> bool:
+        """Return True if the lock is currently opening."""
+        return self._is_opening
 
     @property
     def is_locked(self) -> bool | None:
@@ -160,10 +186,9 @@ class DesiLock(LockEntity, RestoreEntity):
         except Exception as err:
             if getattr(err, "status", None) == 429:
                 _LOGGER.warning("Token refresh rate limit hit. Retrying later.")
-                self.entry.disabled_by = ConfigEntryDisabler.USER
-                raise ConfigEntryNotReady(
+                raise HomeAssistantError(
                     translation_domain=DOMAIN,
-                    translation_key="exceptions.rate_limit_exceeded"
+                    translation_key="rate_limit_exceeded",
                 ) from err
 
             raise
@@ -188,9 +213,6 @@ class DesiLock(LockEntity, RestoreEntity):
                 pass
 
             _LOGGER.warning("Server Message -> %s", msg_text)
-            self._is_locking = False
-            self._is_unlocking = False
-            self.async_write_ha_state()
 
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
@@ -203,10 +225,11 @@ class DesiLock(LockEntity, RestoreEntity):
         code = kwargs.get("code")
         self._is_locking = True
         self._is_unlocking = False
+        self._is_opening = False
         self.async_write_ha_state()
 
         try:
-            await self._send_command("LOCK", code)
+            await self._send_command(LockOperations.LOCK, code)
         except Exception:
             self._is_locking = False
             self.async_write_ha_state()
@@ -222,11 +245,32 @@ class DesiLock(LockEntity, RestoreEntity):
 
         self._is_locking = False
         self._is_unlocking = True
+        self._is_opening = False
         self.async_write_ha_state()
 
         try:
-            await self._send_command("UNLOCK", code)
+            await self._send_command(LockOperations.UNLOCK, code)
         except Exception:
             self._is_unlocking = False
+            self.async_write_ha_state()
+            raise
+
+    async def async_open(self, **kwargs):
+        """Send open command only available while unlocked."""
+        code = kwargs.get("code")
+        if not code:
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="code_required"
+            )
+
+        self._is_locking = False
+        self._is_unlocking = False
+        self._is_opening = True
+        self.async_write_ha_state()
+
+        try:
+            await self._send_command(LockOperations.OPEN, code)
+        except Exception:
+            self._is_opening = False
             self.async_write_ha_state()
             raise

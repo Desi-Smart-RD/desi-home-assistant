@@ -1,7 +1,7 @@
 """Constants for the Desi Smart."""
 
 from homeassistant.const import Platform
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 
 MANUFACTURER = "Desi Smart Lock and Security Systems"
 DEFAULT_NAME = "Desi Smart"
@@ -22,7 +22,6 @@ API_URL = "https://desismart.io"
 SOCKET_PATH = "/api/third_part_devices/ds/home_assistant/ws"
 WS_URL = API_URL + SOCKET_PATH
 
-
 PLATFORMS = [
     Platform.LOCK,
     Platform.ALARM_CONTROL_PANEL,
@@ -33,6 +32,7 @@ PLATFORMS = [
 
 
 class DoorState(IntEnum):
+    """Status of door state. If auto-closer not linked status is unknown."""
     UNKNOWN = 0
     CLOSED = 1
     OPENED = 2
@@ -60,12 +60,42 @@ class RingingStatus(IntEnum):
 
 class LockStatus(IntEnum):
     UNLOCKED = 0
-    LOCKED= 1
+    LOCKED = 1
+
 
 class LockIsJammed(IntEnum):
     OK = 0
     JAMMED = 1
 
+
 class SwitchStatus(IntEnum):
     ON = 1
     OFF = 2
+
+
+class LockOperations(StrEnum):
+    """Lock send command operations."""
+    LOCK = "LOCK"
+    UNLOCK = "UNLOCK"
+    OPEN = "UNLOCK"
+
+
+class RelayOperations(StrEnum):
+    """Relay send command operations."""
+    ON = "ON"
+    OFF = "OFF"
+
+
+class AlarmOperations(StrEnum):
+    """Alarm send command operations."""
+    ARM_HOME = "ARM_HOME"
+    ARM_AWAY = "ARM_AWAY"
+    DISARM = "DISARM"
+    TRIGGER = "TRIGGER"
+
+
+# Disconnected operations consts
+DISCONNECT_TIMEOUT = 10  # seconds
+DISCONNECT_MAX_ATTEMPTS = 3  # max attempts
+DISCONNECT_RETRY_DELAY = 2  # seconds, multiplied by attempt number
+TOKEN_REFRESH_MARGIN = 60  # seconds

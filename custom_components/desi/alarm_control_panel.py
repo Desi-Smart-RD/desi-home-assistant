@@ -20,6 +20,7 @@ from .const import (
     DOMAIN,
     FULLFILMENT_API_URI,
     AlarmModes,
+    AlarmOperations,
     AlarmStatus,
     OnlineStatus,
     RingingStatus,
@@ -87,7 +88,7 @@ class DesiAlarm(AlarmControlPanelEntity, RestoreEntity):
         return CodeFormat.NUMBER
 
     @property
-    def state(self) -> AlarmControlPanelState | None:
+    def state(self) -> AlarmControlPanelState | None:  # noqa: D102
         try:
             status = int(self._data.get("status", -1))
             ringing = int(self._data.get("isRinging", 0))
@@ -171,7 +172,7 @@ class DesiAlarm(AlarmControlPanelEntity, RestoreEntity):
                 self.entry.disabled_by = ConfigEntryDisabler.USER
                 raise ConfigEntryNotReady(
                     translation_domain=DOMAIN,
-                    translation_key="exceptions.rate_limit_exceeded"
+                    translation_key="exceptions.rate_limit_exceeded",
                 ) from err
 
             raise
@@ -206,16 +207,16 @@ class DesiAlarm(AlarmControlPanelEntity, RestoreEntity):
 
     async def async_alarm_arm_home(self, code: str | None = None) -> None:
         """Send arm home command."""
-        await self._send_command("ARM_HOME", code)
+        await self._send_command(AlarmOperations.ARM_HOME, code)
 
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
         """Send arm away command."""
-        await self._send_command("ARM_AWAY", code)
+        await self._send_command(AlarmOperations.ARM_AWAY, code)
 
     async def async_alarm_disarm(self, code: str | None = None) -> None:
         """Send disarm command."""
-        await self._send_command("DISARM", code)
+        await self._send_command(AlarmOperations.DISARM, code)
 
     async def async_alarm_trigger(self, code: str | None = None) -> None:
         """Send manual trigger (panic) command."""
-        await self._send_command("TRIGGER", code)
+        await self._send_command(AlarmOperations.TRIGGER, code)

@@ -14,6 +14,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class DesiDataUpdateCoordinator(DataUpdateCoordinator):
+    """Desi Data update coordinator."""
 
     def __init__(self, hass, session, entry):
         super().__init__(hass, _LOGGER, name=DOMAIN, update_interval=None)
@@ -21,18 +22,19 @@ class DesiDataUpdateCoordinator(DataUpdateCoordinator):
         self.entry = entry
 
     async def _fetch_endpoint_data(self, endpoint: str, data_key: str) -> list:
+        """Belirli bir endpoint'ten veri çekmek için yardımcı fonksiyon."""
         try:
             response = await self.session.async_request(
                 "POST", f"{FULLFILMENT_API_URI}/{endpoint}"
             )
             if response.status == 429:
-                _LOGGER.warning(
+                _LOGGER.critical(
                     "Rate limit hit! Disabling integration. The API that retrieves devices "
                     "can be called a maximum of 15 times per day. To prevent server load, "
                     "further requests are stopped."
                 )
                 self.entry.disabled_by = ConfigEntryDisabler.USER
-                raise UpdateFailed(
+                raise UpdateFailed(  # noqa: TRY301
                         translation_domain=DOMAIN,
                         translation_key="exceptions.rate_limit_exceeded"
                     )
@@ -66,4 +68,4 @@ class DesiDataUpdateCoordinator(DataUpdateCoordinator):
         except UpdateFailed:
             raise
         except Exception as err:
-            raise UpdateFailed(f"General error: {err}")
+            raise UpdateFailed(f"Desi API general error or timeout: {err}")
